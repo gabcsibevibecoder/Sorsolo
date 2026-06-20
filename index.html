@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sorsoló</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --primary: #6c63ff;
+      --secondary: #ff6584;
+      --accent: #43e97b;
+      --gold: #ffd700;
+      --bg: #080818;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.10);
+      --text: #dde0ff;
+      --text-dim: rgba(210,215,255,0.45);
+    }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    #bg-canvas {
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none; z-index: 0;
+    }
+
+    .app {
+      position: relative; z-index: 1;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      grid-template-rows: auto 1fr;
+      min-height: 100vh;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 24px;
+      gap: 20px;
+    }
+
+    /* ---- Header ---- */
+    header {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding-bottom: 4px;
+    }
+    header h1 {
+      font-size: 2.8rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      background: linear-gradient(130deg, #8b85ff 0%, #ff6584 50%, #43e97b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    header p {
+      color: var(--text-dim);
+      margin-top: 6px;
+      font-size: 0.9rem;
+      letter-spacing: 0.04em;
+    }
+
+    /* ---- Panels ---- */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      backdrop-filter: blur(24px);
+    }
+    .panel h2 {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+    }
+
+    /* ---- Input row ---- */
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .input-row input {
+      flex: 1;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 0.97rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input-row input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(108,99,255,0.18);
+    }
+    .input-row input.error {
+      border-color: #ff6464;
+      box-shadow: 0 0 0 3px rgba(255,100,100,0.18);
+    }
+
+    /* ---- Buttons ---- */
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .btn:hover { opacity: 0.82; }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.28; cursor: not-allowed; transform: none; }
+    .btn-sm { padding: 5px 11px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .btn-ghost:hover { border-color: rgba(255,255,255,0.25); color: var(--text); opacity: 1; }
+    .btn-danger {
+      background: rgba(255,80,80,0.15);
+      border: 1px solid rgba(255,80,80,0.3);
+      color: #ff7070;
+    }
+    .btn-danger:hover { background: rgba(255,80,80,0.25); opacity: 1; }
+
+    /* ---- Participant list ---- */
+    .participants-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 360px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(108,99,255,0.4) transparent;
+    }
+    .participant-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 11px;
+      animation: slideIn 0.18s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .participant-name { flex: 1; font-weight: 600; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ticket-control { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .ticket-control button {
+      background: rgba(255,255,255,0.09);
+      border: none; color: var(--text);
+      width: 22px; height: 22px;
+      border-radius: 6px; cursor: pointer;
+      font-size: 0.95rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+      line-height: 1;
+    }
+    .ticket-control button:hover { background: rgba(255,255,255,0.18); }
+    .ticket-count { min-width: 24px; text-align: center; font-weight: 700; color: var(--primary); font-size: 0.88rem; }
+    .remove-btn {
+      background: transparent; border: none;
+      color: rgba(255,90,90,0.5);
+      cursor: pointer; font-size: 1rem;
+      padding: 2px 4px; border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+      line-height: 1;
+    }
+    .remove-btn:hover { color: #ff6464; background: rgba(255,80,80,0.1); }
+    .empty-hint { color: var(--text-dim); font-size: 0.85rem; text-align: center; padding: 18px; }
+    .panel-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+    /* ---- Draw panel ---- */
+    .draw-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+    }
+
+    .count-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 7px 16px;
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      letter-spacing: 0.03em;
+    }
+    .count-badge strong { color: var(--primary); }
+
+    /* ---- Slot card ---- */
+    .slot-container {
+      width: 100%; max-width: 500px;
+      height: 210px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slot-card {
+      width: 100%; height: 100%;
+      background: rgba(108,99,255,0.07);
+      border: 2px solid rgba(108,99,255,0.22);
+      border-radius: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(30px);
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .slot-card::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.015) 3px, rgba(255,255,255,0.015) 4px);
+      pointer-events: none; border-radius: 24px;
+    }
+
+    .slot-card.spinning {
+      border-color: var(--primary);
+      animation: spinGlow 0.6s ease-in-out infinite alternate;
+    }
+    @keyframes spinGlow {
+      from { box-shadow: 0 0 20px rgba(108,99,255,0.25), 0 0 50px rgba(108,99,255,0.1); }
+      to   { box-shadow: 0 0 50px rgba(108,99,255,0.55), 0 0 100px rgba(108,99,255,0.25); }
+    }
+    .slot-card.winner {
+      border-color: var(--gold);
+      animation: goldGlow 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes goldGlow {
+      from { box-shadow: 0 0 30px rgba(255,215,0,0.35), 0 0 60px rgba(255,215,0,0.15); }
+      to   { box-shadow: 0 0 70px rgba(255,215,0,0.75), 0 0 140px rgba(255,215,0,0.35); }
+    }
+
+    .slot-name {
+      font-size: 3rem;
+      font-weight: 900;
+      text-align: center;
+      padding: 0 20px;
+      letter-spacing: 0.02em;
+      user-select: none;
+      line-height: 1.1;
+      word-break: break-word;
+    }
+    .slot-idle-text { color: var(--text-dim); font-size: 1rem; font-weight: 500; }
+    .slot-name.winner-name {
+      background: linear-gradient(135deg, #ffd700, #ffaa00, #ff8800);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: nameReveal 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+    }
+    @keyframes nameReveal {
+      from { transform: scale(0.7); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    /* ---- Draw button ---- */
+    .draw-btn {
+      width: 100%; max-width: 500px;
+      padding: 22px;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      border: none; border-radius: 20px;
+      cursor: pointer;
+      background: linear-gradient(130deg, #6c63ff, #ff6584);
+      color: #fff;
+      box-shadow: 0 8px 36px rgba(108,99,255,0.38);
+      transition: transform 0.15s, box-shadow 0.2s, opacity 0.15s;
+      position: relative; overflow: hidden;
+    }
+    .draw-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 50% -20%, rgba(255,255,255,0.25) 0%, transparent 65%);
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .draw-btn:hover::before { opacity: 1; }
+    .draw-btn:hover { transform: translateY(-3px); box-shadow: 0 14px 44px rgba(108,99,255,0.55); }
+    .draw-btn:active { transform: translateY(-1px); }
+    .draw-btn:disabled {
+      opacity: 0.3; cursor: not-allowed;
+      transform: none; box-shadow: none;
+    }
+
+    /* ---- Winner overlay ---- */
+    #winner-overlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 200;
+      align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(6px);
+    }
+    #winner-overlay.show { display: flex; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .winner-card {
+      background: linear-gradient(140deg, rgba(16,14,36,0.97), rgba(36,14,52,0.97));
+      border: 2px solid var(--gold);
+      border-radius: 32px;
+      padding: 56px 72px;
+      text-align: center;
+      box-shadow: 0 0 100px rgba(255,215,0,0.35), 0 40px 80px rgba(0,0,0,0.6);
+      animation: cardPop 0.45s cubic-bezier(0.34,1.56,0.64,1);
+      max-width: 480px; width: 92%;
+    }
+    @keyframes cardPop {
+      from { transform: scale(0.4) translateY(50px); opacity: 0; }
+      to   { transform: scale(1) translateY(0);      opacity: 1; }
+    }
+    .winner-label {
+      font-size: 0.75rem; letter-spacing: 0.35em;
+      text-transform: uppercase; color: var(--gold);
+      margin-bottom: 14px;
+    }
+    .winner-trophy { font-size: 4rem; display: block; margin-bottom: 6px; }
+    .winner-big-name {
+      font-size: 3.2rem; font-weight: 900;
+      background: linear-gradient(135deg, #ffd700, #ffb300, #ff8800);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 10px;
+      line-height: 1.15;
+      word-break: break-word;
+    }
+    .winner-tickets {
+      color: var(--text-dim); font-size: 0.88rem;
+      margin-bottom: 30px;
+    }
+    .close-overlay-btn {
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: var(--text); padding: 12px 34px;
+      border-radius: 12px; font-size: 0.92rem;
+      cursor: pointer; transition: background 0.2s;
+    }
+    .close-overlay-btn:hover { background: rgba(255,255,255,0.18); }
+
+    /* ---- Confetti ---- */
+    #confetti-container {
+      position: fixed; inset: 0;
+      pointer-events: none; z-index: 150;
+      overflow: hidden;
+    }
+    .confetti-piece {
+      position: absolute;
+      top: -20px;
+      opacity: 0;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      0%   { transform: translateY(0) rotate(0deg) scale(1);   opacity: 1; }
+      80%  { opacity: 1; }
+      100% { transform: translateY(105vh) rotate(800deg) scale(0.7); opacity: 0; }
+    }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 720px) {
+      .app {
+        grid-template-columns: 1fr;
+        padding: 16px 14px;
+        gap: 14px;
+      }
+      header h1 { font-size: 2rem; }
+      .winner-card { padding: 40px 28px; }
+      .winner-big-name { font-size: 2.4rem; }
+      .slot-name { font-size: 2.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="confetti-container"></div>
+
+<!-- Winner overlay -->
+<div id="winner-overlay" onclick="handleOverlayClick(event)">
+  <div class="winner-card">
+    <div class="winner-label">A nyertes</div>
+    <span class="winner-trophy">🏆</span>
+    <div class="winner-big-name" id="winner-big-name"></div>
+    <div class="winner-tickets" id="winner-tickets"></div>
+    <button class="close-overlay-btn" onclick="closeOverlay()">Tovább</button>
+  </div>
+</div>
+
+<div class="app">
+  <header>
+    <h1>🎰 Sorsoló</h1>
+    <p>Add meg a résztvevőket, majd nyomj a Sorsolásra!</p>
+  </header>
+
+  <!-- Left: Participants -->
+  <div class="panel">
+    <h2>Résztvevők</h2>
+    <div class="input-row">
+      <input type="text" id="name-input" placeholder="Név hozzáadása…" maxlength="40" autocomplete="off" />
+      <button class="btn" id="add-btn" onclick="addParticipant()">Hozzáad</button>
+    </div>
+    <ul class="participants-list" id="participants-list">
+      <li class="empty-hint">Még nincsenek résztvevők.</li>
+    </ul>
+    <div class="panel-actions">
+      <button class="btn btn-ghost btn-sm" onclick="loadExamples()">Példa betöltése</button>
+      <button class="btn btn-danger btn-sm" onclick="clearAll()">Lista törlése</button>
+    </div>
+  </div>
+
+  <!-- Right: Draw -->
+  <div class="panel draw-panel">
+    <div class="count-badge">
+      <strong id="count-num">0</strong> résztvevő
+      &nbsp;·&nbsp;
+      <strong id="count-tickets">0</strong> jegy összesen
+    </div>
+
+    <div class="slot-container">
+      <div class="slot-card" id="slot-card">
+        <div class="slot-name" id="slot-name">
+          <span class="slot-idle-text">Adj hozzá résztvevőket!</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="draw-btn" id="draw-btn" onclick="startDraw()" disabled>
+      🎲 &nbsp;Sorsolás!
+    </button>
+  </div>
+</div>
+
+<script>
+// =========================================================
+//  STATE
+// =========================================================
+let participants = []; // { name: string, tickets: number }
+let isSpinning = false;
+let spinTimeout = null;
+
+// =========================================================
+//  AUDIO  (Web Audio API – no external files)
+// =========================================================
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playTick(freq = 440, dur = 0.045) {
+  try {
+    const a = getAudio();
+    const osc = a.createOscillator();
+    const g   = a.createGain();
+    osc.connect(g); g.connect(a.destination);
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+    osc.start(); osc.stop(a.currentTime + dur);
+  } catch(e) {}
+}
+
+function playFanfare() {
+  try {
+    const a = getAudio();
+    // Rising arpeggio
+    const melody = [261.63, 329.63, 392.00, 523.25, 659.26];
+    melody.forEach((f, i) => {
+      const osc = a.createOscillator();
+      const g   = a.createGain();
+      osc.connect(g); g.connect(a.destination);
+      osc.type = 'triangle';
+      osc.frequency.value = f;
+      const t = a.currentTime + i * 0.11;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.28, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      osc.start(t); osc.stop(t + 0.6);
+    });
+    // Final chord: C5 E5 G5
+    [523.25, 659.26, 783.99].forEach(f => {
+      const osc = a.createOscillator();
+      const g   = a.createGain();
+      osc.connect(g); g.connect(a.destination);
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const t = a.currentTime + 0.62;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+      osc.start(t); osc.stop(t + 1.25);
+    });
+  } catch(e) {}
+}
+
+// =========================================================
+//  PARTICIPANT MANAGEMENT
+// =========================================================
+function addParticipant() {
+  const input = document.getElementById('name-input');
+  const name  = input.value.trim();
+  if (!name) return;
+  if (participants.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+    input.classList.add('error');
+    setTimeout(() => input.classList.remove('error'), 800);
+    return;
+  }
+  participants.push({ name, tickets: 1 });
+  input.value = '';
+  input.focus();
+  renderList();
+  updateUI();
+}
+
+function removeParticipant(i) {
+  participants.splice(i, 1);
+  renderList();
+  updateUI();
+}
+
+function changeTickets(i, delta) {
+  participants[i].tickets = Math.max(1, participants[i].tickets + delta);
+  renderList();
+  updateUI();
+}
+
+function clearAll() {
+  participants = [];
+  renderList();
+  updateUI();
+}
+
+function loadExamples() {
+  participants = [
+    { name: 'Anna',   tickets: 1 },
+    { name: 'Béla',   tickets: 1 },
+    { name: 'Csilla', tickets: 2 },
+    { name: 'Dávid',  tickets: 1 },
+    { name: 'Eszter', tickets: 3 },
+  ];
+  renderList();
+  updateUI();
+}
+
+// =========================================================
+//  RENDER
+// =========================================================
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderList() {
+  const ul = document.getElementById('participants-list');
+  if (participants.length === 0) {
+    ul.innerHTML = '<li class="empty-hint">Még nincsenek résztvevők.</li>';
+    return;
+  }
+  ul.innerHTML = participants.map((p, i) => `
+    <li class="participant-item">
+      <span class="participant-name" title="${esc(p.name)}">${esc(p.name)}</span>
+      <div class="ticket-control">
+        <button onclick="changeTickets(${i},-1)" title="Kevesebb jegy">−</button>
+        <span class="ticket-count">${p.tickets}</span>
+        <button onclick="changeTickets(${i},+1)" title="Több jegy">+</button>
+      </div>
+      <button class="remove-btn" onclick="removeParticipant(${i})" title="Eltávolít">✕</button>
+    </li>
+  `).join('');
+}
+
+function updateUI() {
+  const n = participants.length;
+  const total = participants.reduce((s,p) => s + p.tickets, 0);
+  document.getElementById('count-num').textContent = n;
+  document.getElementById('count-tickets').textContent = total;
+  document.getElementById('draw-btn').disabled = n < 2 || isSpinning;
+
+  if (!isSpinning) {
+    if (n === 0)      setSlotIdle('Adj hozzá résztvevőket!');
+    else if (n === 1) setSlotIdle('Legalább 2 résztvevő kell!');
+    else              setSlotIdle('Készen áll a sorsolásra!');
+  }
+}
+
+function setSlotIdle(msg) {
+  document.getElementById('slot-card').className = 'slot-card';
+  const el = document.getElementById('slot-name');
+  el.className = 'slot-name';
+  el.innerHTML = `<span class="slot-idle-text">${msg}</span>`;
+}
+
+// =========================================================
+//  DRAW
+// =========================================================
+function buildPool() {
+  const pool = [];
+  participants.forEach(p => {
+    for (let i = 0; i < p.tickets; i++) pool.push(p);
+  });
+  return pool;
+}
+
+function startDraw() {
+  if (isSpinning || participants.length < 2) return;
+  isSpinning = true;
+  document.getElementById('draw-btn').disabled = true;
+
+  const pool   = buildPool();
+  const winner = pool[Math.floor(Math.random() * pool.length)];
+
+  const card   = document.getElementById('slot-card');
+  const nameEl = document.getElementById('slot-name');
+  card.className  = 'slot-card spinning';
+  nameEl.className = 'slot-name';
+
+  const totalMs = 3800;
+  const startTs = Date.now();
+
+  function tick() {
+    const elapsed  = Date.now() - startTs;
+    const progress = Math.min(elapsed / totalMs, 1);
+
+    if (progress < 1) {
+      // Easing: interval grows from 55ms → 420ms
+      const interval = 55 + 365 * (progress * progress);
+      // Show a random name (avoid consecutive same name)
+      const rnd = pool[Math.floor(Math.random() * pool.length)];
+      nameEl.className = 'slot-name';
+      nameEl.textContent = rnd.name;
+      // Tick pitch rises as it slows (more "clunk" feel)
+      playTick(180 + progress * 700, 0.04 + progress * 0.05);
+      spinTimeout = setTimeout(tick, interval);
+    } else {
+      finishDraw(winner);
+    }
+  }
+
+  tick();
+}
+
+function finishDraw(winner) {
+  isSpinning = false;
+  const card   = document.getElementById('slot-card');
+  const nameEl = document.getElementById('slot-name');
+
+  card.className   = 'slot-card winner';
+  nameEl.className = 'slot-name winner-name';
+  nameEl.textContent = winner.name;
+
+  playFanfare();
+  launchConfetti();
+
+  setTimeout(() => {
+    const total = participants.reduce((s,p) => s + p.tickets, 0);
+    const pct   = Math.round((winner.tickets / total) * 100);
+    document.getElementById('winner-big-name').textContent = winner.name;
+    document.getElementById('winner-tickets').textContent =
+      `${winner.tickets} jegy · ${pct}% nyerési esély`;
+    document.getElementById('winner-overlay').classList.add('show');
+  }, 700);
+}
+
+function closeOverlay() {
+  document.getElementById('winner-overlay').classList.remove('show');
+  updateUI();
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('winner-overlay')) closeOverlay();
+}
+
+// =========================================================
+//  CONFETTI
+// =========================================================
+function launchConfetti() {
+  const container = document.getElementById('confetti-container');
+  container.innerHTML = '';
+  const colors = ['#6c63ff','#ff6584','#43e97b','#ffd700','#00cfff','#ff9f43','#ff6b81','#a29bfe','#fd79a8'];
+
+  for (let i = 0; i < 130; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    const w = 7 + Math.random() * 9;
+    const h = 10 + Math.random() * 10;
+    el.style.cssText = `
+      left: ${Math.random() * 100}vw;
+      width: ${w}px;
+      height: ${h}px;
+      background: ${colors[Math.floor(Math.random() * colors.length)]};
+      border-radius: ${Math.random() > 0.45 ? '50%' : '2px'};
+      transform: rotate(${Math.random() * 360}deg);
+      animation-duration: ${1.8 + Math.random() * 2.4}s;
+      animation-delay: ${Math.random() * 0.9}s;
+    `;
+    container.appendChild(el);
+  }
+  setTimeout(() => { container.innerHTML = ''; }, 6000);
+}
+
+// =========================================================
+//  BACKGROUND STARS (canvas)
+// =========================================================
+const canvas = document.getElementById('bg-canvas');
+const ctx2d  = canvas.getContext('2d');
+let stars = [];
+
+function resizeCanvas() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+
+function initStars() {
+  const count = Math.floor(canvas.width * canvas.height / 7000);
+  stars = Array.from({ length: count }, () => ({
+    x:     Math.random() * canvas.width,
+    y:     Math.random() * canvas.height,
+    r:     0.2 + Math.random() * 1.4,
+    alpha: 0.08 + Math.random() * 0.55,
+    drift: (Math.random() - 0.5) * 0.08,
+    speed: 0.04 + Math.random() * 0.18,
+  }));
+}
+
+function animateStars() {
+  ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+  for (const s of stars) {
+    ctx2d.beginPath();
+    ctx2d.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx2d.fillStyle = `rgba(190,195,255,${s.alpha.toFixed(2)})`;
+    ctx2d.fill();
+    s.y -= s.speed;
+    s.x += s.drift;
+    s.alpha += (Math.random() - 0.5) * 0.018;
+    s.alpha = Math.max(0.04, Math.min(0.72, s.alpha));
+    if (s.y < -2)           { s.y = canvas.height + 2; s.x = Math.random() * canvas.width; }
+    if (s.x < 0)            s.x = canvas.width;
+    if (s.x > canvas.width) s.x = 0;
+  }
+  requestAnimationFrame(animateStars);
+}
+
+window.addEventListener('resize', () => { resizeCanvas(); initStars(); });
+resizeCanvas();
+initStars();
+animateStars();
+
+// =========================================================
+//  KEYBOARD
+// =========================================================
+document.getElementById('name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addParticipant();
+});
+
+// Init
+updateUI();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Claude Code harness config (local, not part of the app)
+.claude/
