@@ -8,6 +8,10 @@ az egészet. Egyetlen, önálló HTML fájl, külső függőség és build-lép�
 ![No dependencies](https://img.shields.io/badge/dependencies-none-success)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
+## 🌐 Élő demó
+
+👉 **[gabcsibevibecoder.github.io/Sorsolo](https://gabcsibevibecoder.github.io/Sorsolo/)**
+
 ## ✨ Funkciók
 
 - **Slot-machine stílusú névpörgő** – a nevek gyorsulva, majd lassulva váltakoznak,
